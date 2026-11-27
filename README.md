@@ -2,18 +2,13 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-A smart RAW photo organizing and filtering tool for photography workflows.
+A desktop tool for occasional RAW photo analysis and organization. **Keep routine
+importing, picking, rating, and editing in Lightroom**. You don't need to open
+PhotoClassifier after every shoot.
 
-A single shoot easily produces hundreds or thousands of photos: RAW files, JPEGs,
-and videos mixed together, plus corrupted files and duplicates. The traditional
-"folder by date" approach simply cannot answer questions like:
-
-> "I want to edit all my night-scene architecture photos right now."
-
-PhotoClassifier's goal: **scan and understand photo information (EXIF / file
-metadata / image analysis in future stages), so photographers can quickly find
-the photos they want to work on** — and then hand them off to Lightroom or other
-post-processing software.
+**Current project goal:** turn an unfamiliar folder into a browsable subject
+overview with representative photos, without help from an agent. First validate
+the method across shoots. [Plan and acceptance criteria](docs/current-goal.zh-CN.md)
 
 ## Install on Windows
 
@@ -31,12 +26,11 @@ To uninstall, use **Settings → Apps** in Windows.
 
 ## Project Positioning
 
-- PhotoClassifier is **not a Lightroom replacement** — it is the photo analysis
-  and filtering tool that runs **before** Lightroom;
-- Classification is stored in a database. Originals stay in place. Confirming an
-  export copies your selection or the current filter results to a chosen folder.
-- Core workflow: `camera → photo folder → PhotoClassifier (scan + analyze +
-  filter + export) → Lightroom (post-processing)`.
+- Default workflow: `camera → photo folder → Lightroom (import, pick, rate,
+  edit)`. Use PhotoClassifier only when a particular task warrants it.
+- Scanning, analysis, filtering, and export are optional, not prerequisites for
+  using Lightroom. Originals stay in place; files are copied only when you
+  confirm an export.
 
 ## Core Design Principles
 
@@ -476,7 +470,7 @@ PhotoClassifier/
 | Tag filtering | Rules + quality + tags share `FilterSelection` | GUI and CLI behave identically; V4 only extends the selection with numeric conditions |
 | Tag persistence | Manual tags are stored in the database | Export can write XMP keywords beside NEF copies |
 
-## Roadmap
+## Feature Milestones
 
 | Stage | Scope | Status |
 | --- | --- | --- |
@@ -487,15 +481,15 @@ PhotoClassifier/
 | V2.5 | Image quality analysis (blur / motion blur / exposure anomalies / black frames / duplicates / timelapse sequences; CLI + GUI, hints only, never auto-delete) | ✅ Done |
 | V3 | Multi-tag system (user tags + rule/quality system tags, unified filtering, batch and undo; CLI + GUI) | ✅ Done (current) |
 | V3.5 | Offline visual recognition | Person and sky filtering available in the desktop preview |
-| V4 | Smart filtering | Saved filter presets are available. Numeric EXIF filters are planned |
+| V4 | Smart filtering | Saved filter presets are available; numeric EXIF filters are on hold |
 | V5 | Lightroom workflow | Export selected photos, filtered results or pick lists with optional XMP keywords for NEF copies |
 | V6 | Desktop picking workflow | Tkinter supports optional projects, restoring the last workspace and background subject analysis |
 
 The [V3.5 validation and performance report](docs/v3.5-validation.zh-CN.md) records the current desktop behavior and the original experiments.
 
-Future extensions: more RAW formats (CR3 / ARW / RAF / DNG / ORF / RW2), map
-view, timeline, camera & lens statistics, similar-photo clustering, batch
-renaming, and more.
+Cross-shoot validation comes first, followed by desktop integration and unaided
+photographer trials. Windows packaging follows validation through actual use.
+[Current plan](docs/current-goal.zh-CN.md) · [Phase 1 results and offline runner](docs/subject-validation.zh-CN.md) · [Earlier trials](docs/workflow-review.zh-CN.md)
 
 ### Measured performance (2026-10-19, Nikon Z6III timelapse footage)
 

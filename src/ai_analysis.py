@@ -8,7 +8,8 @@ from src.preview import PreviewError
 from src.work_queue import bounded_results
 
 
-def analyze_batch(infos, *, make_analyzer, has_result, save_result, progress, cancelled, workers):
+def analyze_batch(infos, *, make_analyzer, has_result, save_result, progress, cancelled, workers,
+                  on_error=lambda info, message: None):
     """Reuse matching results and retain completed work when a batch is cancelled."""
     analyzer = None
     analyzed = reused = failed = 0
@@ -29,6 +30,7 @@ def analyze_batch(infos, *, make_analyzer, has_result, save_result, progress, ca
             except (OSError, PreviewError) as exc:
                 failed += 1
                 first_error = first_error or str(exc)
+                on_error(info, str(exc))
                 progress(analyzed + reused + failed, len(infos), info.file_name)
                 continue
             if has_result(info, before.st_mtime_ns):
@@ -56,11 +58,14 @@ def analyze_batch(infos, *, make_analyzer, has_result, save_result, progress, ca
             except Exception as exc:
                 failed += 1
                 first_error = first_error or str(exc)
+                on_error(info, str(exc))
             else:
                 if save_result(info, before.st_mtime_ns, result):
                     analyzed += 1
                 else:
                     failed += 1
-                    first_error = first_error or "照片库记录已变化，请刷新后重试"
+                    message = "照片库记录已变化，请刷新后重试"
+                    first_error = first_error or message
+                    on_error(info, message)
             progress(analyzed + reused + failed, len(infos), info.file_name)
     return analyzed, reused, failed, first_error

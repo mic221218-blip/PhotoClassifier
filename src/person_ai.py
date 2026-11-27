@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.ai_analysis import analyze_batch
-from src.clip_encoder import ClipEncoder
+from src.clip_encoder import CLIP_MODEL_PATHS, ClipEncoder
 from src.paths import model_directories
 from src.photo_info import PhotoInfo
 from src.preview import load_color_preview
@@ -15,12 +15,7 @@ MODEL_VERSION = "yolox-tiny-clip-int8-person-v1"
 DETECTION_THRESHOLD = 0.72
 CROP_THRESHOLD = -0.014
 ROOT = Path(__file__).resolve().parent.parent
-MODEL_PATHS = (
-    Path("yolox_tiny.onnx"),
-    Path("clip/int8/vision_model_int8.onnx"),
-    Path("clip/int8/text_model_int8.onnx"),
-    Path("clip/tokenizer.json"),
-)
+MODEL_PATHS = (Path("yolox_tiny.onnx"), *CLIP_MODEL_PATHS)
 PERSON_PROMPTS = (
     "a candid photograph of a real person",
     "a photo of a real live human being",
