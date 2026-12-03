@@ -6,8 +6,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
-from functools import lru_cache
-from hashlib import file_digest, sha256
+from hashlib import sha256
 from importlib import import_module
 from io import BytesIO
 from itertools import chain
@@ -22,6 +21,7 @@ from src.photo_info import PhotoInfo
 from src.preview import PreviewError, ensure_pillow, is_supported, load_color_preview
 from src.scan_catalog import scan_catalog
 from src.sky_ai import MODEL_FILE as REGION_MODEL, SkyAnalyzer
+from src.subject_models import model_digest
 from src.subject_overview import ALL_CAPTIONS, OverviewEncoder, Thresholds
 from src.subject_regions import Region, crop_subject, locate_subject, regional_topics
 from src.subject_validation import (
@@ -86,12 +86,6 @@ CREATE TABLE IF NOT EXISTS subject_text_embeddings (
 """
 
 
-@lru_cache(maxsize=16)
-def _asset_digest(path, size, mtime_ns, ctime_ns):
-    with path.open("rb") as handle:
-        return file_digest(handle, "sha256").hexdigest()
-
-
 def check_runtime():
     """Check the local software required for desktop inference and displaying its previews."""
     # Cached thumbnails still need Pillow's Tk bridge; check before publishing any cards.
@@ -109,12 +103,7 @@ def check_runtime():
 
 
 def _versions(models, thresholds):
-    assets = []
-    for name in (*CLIP_MODEL_PATHS, REGION_MODEL):
-        path = models / name
-        stat = path.stat()
-        assets.append(_asset_digest(path, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
-    vision, text, tokenizer, segmenter = assets
+    vision, text, tokenizer, segmenter = (model_digest(models / name) for name in (*CLIP_MODEL_PATHS, REGION_MODEL))
     feature_version = sha256(f"{EXTRACTOR_VERSION}/{vision}/{segmenter}".encode()).hexdigest()
     caption_spec = [text, tokenizer, [topic.prompts for topic in ALL_CAPTIONS]]
     text_version = sha256(json.dumps(caption_spec).encode()).hexdigest()

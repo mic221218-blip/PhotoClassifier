@@ -37,16 +37,21 @@ ASSETS = (
 
 
 @lru_cache(maxsize=32)
-def _file_hash(path, size, mtime_ns, ctime_ns):
+def _file_hash(path, inode, size, mtime_ns, ctime_ns):
     with path.open("rb") as handle:
         return file_digest(handle, "sha256").hexdigest()
 
 
+def model_digest(path: Path, *, expected_size: int | None = None) -> str | None:
+    stat = path.stat()
+    if expected_size is not None and stat.st_size != expected_size:
+        return None
+    return _file_hash(path, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
 def verified(folder, asset):
-    path = folder / asset.path
     try:
-        stat = path.stat()
-        return stat.st_size == asset.size and _file_hash(path, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns) == asset.digest
+        return model_digest(folder / asset.path, expected_size=asset.size) == asset.digest
     except OSError:
         return False
 

@@ -10,11 +10,8 @@ from src import ui_subject_models as setup
 
 
 @pytest.fixture
-def app():
-    try:
-        root = tk.Tk()
-    except tk.TclError as exc:
-        pytest.skip(str(exc))
+def app(tk_root):
+    root = tk.Toplevel(tk_root)
     root.withdraw()
     yield SimpleNamespace(root=root)
     root.destroy()

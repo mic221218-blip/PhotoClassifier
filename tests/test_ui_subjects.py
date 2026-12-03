@@ -3,6 +3,7 @@ import time
 import tkinter as tk
 import weakref
 from dataclasses import replace
+from threading import Event
 
 import pytest
 
@@ -23,17 +24,9 @@ def wait_until(root, condition):
     assert condition()
 
 
-@pytest.fixture(scope="module")
-def desktop():
-    root = tk.Tk()
-    root.withdraw()
-    yield root
-    root.destroy()
-
-
 @pytest.fixture
-def app(desktop, tmp_path):
-    window = tk.Toplevel(desktop)
+def app(tk_root, tmp_path):
+    window = tk.Toplevel(tk_root)
     window.withdraw()
     app = PhotoClassifierApp(window, tmp_path / "catalog.db")
     yield app
@@ -70,6 +63,11 @@ def test_model_loading_does_not_publish_an_empty_subject_card(app, shoot):
     unanalyzed = tuple(engine.Capture(shot.files) for shot in shoot.captures)
     loading = replace(shoot, stage="models", done=0, groups=(), captures=unanalyzed)
     assert ui.display_groups(loading, SubjectFeedback(app.db_path, shoot.folder)) == []
+    classified = replace(shoot.groups[0], id="pending", kind="pending", members=(0,), representatives=(0,))
+    partial = replace(shoot, stage="cancelled", done=1, captures=(shoot.captures[0], *unanalyzed[1:]), groups=(classified,))
+    assert [(g.id, g.members) for g in ui.display_groups(partial, SubjectFeedback(app.db_path, shoot.folder))] == [
+        ("pending", (0,)), ("unprocessed", (1, 2)),
+    ]
 
 
 def open_shoot(app, shoot, monkeypatch, runner):
@@ -77,6 +75,33 @@ def open_shoot(app, shoot, monkeypatch, runner):
     monkeypatch.setattr(ui.filedialog, "askdirectory", lambda **options: str(shoot.folder))
     app.btn_subjects.invoke()
     return app.subject_window
+
+
+@pytest.mark.parametrize("disappears", [False, True])
+def test_open_partial_group_can_refresh_after_analysis(app, shoot, monkeypatch, disappears):
+    finish = Event()
+    partial = replace(shoot, stage="analysis", done=1, groups=(replace(shoot.groups[0], members=(0,), representatives=(0,)),))
+
+    def analyze(_db, folder, *, on_update, cancelled):
+        on_update(partial)
+        assert finish.wait(timeout=8)
+        return replace(shoot, groups=shoot.groups[1:]) if disappears else shoot
+
+    window = open_shoot(app, shoot, monkeypatch, analyze)
+    try:
+        wait_until(app.root, lambda: window.snapshot is partial)
+        window.card_buttons.winfo_children()[0].invoke()
+        window.toggle_focus()
+        assert window.selected == {0}
+    finally:
+        finish.set()
+    wait_until(app.root, lambda: window.worker is None)
+    assert window.group.members == (0,) and window.update_group_button.winfo_manager()
+    window.update_group_button.invoke()
+    if disappears:
+        assert window.group is None and not any(g.id == "one" for g in window.groups)
+    else:
+        assert window.group.members == (0, 1, 2) and window.selected == {0} and window.focused == 0
 
 
 def test_overview_browse_pick_export_and_correct(app, shoot, monkeypatch, tmp_path):

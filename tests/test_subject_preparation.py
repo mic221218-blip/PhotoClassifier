@@ -53,6 +53,30 @@ def test_model_import_retries_only_incomplete_files_and_preserves_existing_data(
     assert all(subject_models.verified(dest, a) for a in assets)
 
 
+def test_desktop_reuses_verified_model_hashes_but_checks_changed_files(tmp_path, monkeypatch):
+    from src.desktop_subjects import _versions
+    from src.subject_overview import Thresholds
+
+    reads = []
+    real_digest = subject_models.file_digest
+    def count_reads(stream, algorithm):
+        reads.append(Path(stream.name))
+        return real_digest(stream, algorithm)
+    monkeypatch.setattr(subject_models, "file_digest", count_reads)
+    for asset in subject_models.ASSETS:
+        path = tmp_path / asset.path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"model")
+        local_asset = subject_models.Asset(asset.path, "", 5, sha256(b"model").hexdigest())
+        assert subject_models.verified(tmp_path, local_asset)
+    previous = _versions(tmp_path, Thresholds())
+    assert len(reads) == len(subject_models.ASSETS)
+    reads[0].write_bytes(b"changed")
+    current = _versions(tmp_path, Thresholds())
+    assert current[0] != previous[0] and current[1] == previous[1]
+    assert reads[len(subject_models.ASSETS):] == [reads[0]]
+
+
 def test_feedback_matches_similar_group_after_cover_change_and_keeps_folder_scope(tmp_path):
     database = tmp_path / "photos.db"
     pics = tuple(tmp_path / f"{n}.jpg" for n in range(6))
@@ -75,15 +99,12 @@ def test_feedback_matches_similar_group_after_cover_change_and_keeps_folder_scop
     assert reopened.for_group("similar-ambiguous", (pics[0], pics[1], pics[4])) == (None, set())
 
 
-def test_trial_timer_recovers_after_reopen_and_records_photographers_answers(tmp_path, monkeypatch):
+def test_trial_timer_recovers_after_reopen_and_records_photographers_answers(tmp_path, monkeypatch, tk_root):
     import tkinter as tk
     from tkinter import ttk
     from src.ui_subject_trial import open_trial
 
-    try:
-        root = tk.Tk()
-    except tk.TclError as exc:
-        pytest.skip(str(exc))
+    root = tk.Toplevel(tk_root)
     root.withdraw()
     app = SimpleNamespace(root=root, db_path=tmp_path / "trial.db")
     now = 1_800_000_000

@@ -32,7 +32,7 @@ def display_groups(snapshot, feedback):
     if snapshot.stage == "cancelled":
         pending = tuple(i for i, shot in enumerate(snapshot.captures) if shot.preview is None and not shot.error)
         if pending:
-            groups.append(DisplayGroup("pending", "尚待分析", "pending", pending, ()))
+            groups.append(DisplayGroup("unprocessed", "尚待分析", "unprocessed", pending, ()))
     if not groups or not feedback.has_changes():
         return groups
     paths = {g.id: tuple(snapshot.captures[i].files[0].path for i in g.members) for g in groups}
@@ -170,6 +170,7 @@ class SubjectWindow(tk.Toplevel):
         button(header, "← 全部分组", self.back).pack(side="left")
         self.group_title = tk.Label(header, bg=WIN_BG, fg=TEXT, font=self.app._font(12, bold=True))
         self.group_title.pack(side="left", padx=10)
+        self.update_group_button = button(header, "更新分组", self.update_open_group)
         self.rename_button = button(header, "整组改名", self.rename_group)
         self.rename_button.pack(side="right")
         self.fold_button = tk.Checkbutton(
@@ -260,8 +261,11 @@ class SubjectWindow(tk.Toplevel):
             old_groups = self.snapshot.groups if self.snapshot is not None else None
             old_stage = self.snapshot.stage if self.snapshot is not None else None
             self.snapshot = latest
-            if self.group is None and (old_groups is not latest.groups or old_stage != latest.stage):
-                self.render_cards()
+            if old_groups is not latest.groups or old_stage != latest.stage:
+                if self.group is None:
+                    self.render_cards()
+                else:
+                    self.offer_group_update()
             captions = {"scan":"扫描文件", "models":"准备识别模型", "analysis":"分析拍摄",
                         "done":"分析完成", "cancelled":"已取消"}
             caption = captions.get(latest.stage, latest.stage)
@@ -352,6 +356,7 @@ class SubjectWindow(tk.Toplevel):
         # Keep the visible capture indices and corrections bound to the same snapshot
         # while the background worker produces more groups.
         self.member_snapshot = self.snapshot
+        self.update_group_button.pack_forget()
         self.selected.clear()
         self.focused = group.members[0]
         self.cards.pack_forget()
@@ -359,6 +364,32 @@ class SubjectWindow(tk.Toplevel):
         self._refresh_lists()
         self.show_members()
         self.gallery.focus_set()
+
+    def latest_open_group(self):
+        return next((g for g in display_groups(self.snapshot, self.feedback) if g.id == self.group.id), None)
+
+    def offer_group_update(self):
+        current = self.latest_open_group()
+        if current == self.group:
+            # Membership did not change. Picking and preview remain valid.
+            self.update_group_button.pack_forget()
+            return
+        label = f"显示最新 {len(current.members):,} 张" if current else "分组已调整，查看总览"
+        self.update_group_button.configure(text=label)
+        self.update_group_button.pack(side="left", padx=4)
+
+    def update_open_group(self):
+        current = self.latest_open_group()
+        if current is None:
+            self.back()
+            return
+        self.member_snapshot = self.snapshot
+        self.group = current
+        self.selected.intersection_update(current.members)
+        if self.focused not in current.members:
+            self.focused = current.members[0]
+        self.update_group_button.pack_forget()
+        self.show_members()
 
     def _refresh_lists(self):
         prior = self.pick_target.get()
@@ -499,6 +530,7 @@ class SubjectWindow(tk.Toplevel):
                 return
             self.group = replace(self.group, name=name.strip())
             self.show_members()
+            self.offer_group_update()
 
     def exclude(self):
         path = self.member_snapshot.captures[self.focused].files[0].path
@@ -511,6 +543,7 @@ class SubjectWindow(tk.Toplevel):
         self.focused = changed.members[0]
         self.group = changed
         self.show_members()
+        self.offer_group_update()
 
     def close(self):
         self.cancel.set()

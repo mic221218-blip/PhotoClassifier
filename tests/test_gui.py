@@ -24,15 +24,6 @@ from exif_maker import nikon_z6iii_nef
 from test_database import make_info
 
 
-@pytest.fixture(scope="module")
-def tk_root():
-    """整个模块共享一次 Tk 初始化（Windows 下重复创建 Tk 偶发 tcl 资源竞态）。"""
-    root = tk.Tk()
-    root.withdraw()
-    yield root
-    root.destroy()
-
-
 @pytest.fixture()
 def root(tk_root):
     """每个测试用独立的 Toplevel 作为窗口容器（不弹窗）。"""
