@@ -39,6 +39,7 @@ from src.ui_detail import DetailMixin
 from src.ui_export import PhotoExportDialog
 from src.ui_gallery import GalleryPhoto
 from src.ui_panels import PanelsMixin
+from src.ui_subjects import open_subject_overview
 from src.ui_tag_dialogs import TagDialogsMixin
 from src.ui_thumbnail import PreviewCanvas, ThumbnailMixin
 from src.ui_pick_lists import PickListsMixin
@@ -91,6 +92,7 @@ class PhotoClassifierApp(
         self._quick_filter = "all"
         self._focus_iid = ""
         self._preview_window: tk.Toplevel | None = None
+        self.subject_window = None
         self._fonts: dict[tuple[int, bool], tkfont.Font] = {}
         self.infos_by_iid: dict[str, PhotoInfo] = {}
         self.matches_by_iid: dict[str, list[RuleMatch]] = {}
@@ -272,6 +274,17 @@ class PhotoClassifierApp(
     def _selected_infos(self) -> list[PhotoInfo]:
         iids = self._selected_iids if self._selecting_results else self.result_tree.selection()
         return photos_at_paths(sorted(iids), self.infos_by_iid)
+
+    def show_subjects(self) -> None:
+        open_subject_overview(self)
+
+    def record_subject_trial(self) -> None:
+        from src.ui_subject_trial import open_trial
+        open_trial(self)
+
+    def setup_subject_models(self) -> None:
+        from src.ui_subject_models import open_model_setup
+        open_model_setup(self)
 
     def _paths_for_row(self, iid: str) -> tuple[str, ...]:
         return self._timelapse_paths.get(iid, (iid,))
@@ -1722,6 +1735,8 @@ class PhotoClassifierApp(
     # ------------------------------------------------------------------ #
 
     def _on_close(self) -> None:
+        if self.subject_window is not None:
+            self.subject_window.close()
         self.cancel_event.set()
         self.analyze_cancel.set()
         self.ai_cancel.set()

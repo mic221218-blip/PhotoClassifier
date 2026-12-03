@@ -149,13 +149,17 @@ def _copy_with_sidecar(file: ExportFile, destination: Path, sidecar_name: str) -
 def _export_group(
     group: ExportGroup, destination: Path, reserved: set[Path], *, skip_existing: bool, keep_names: bool,
 ) -> Iterator[ExportOutcome]:
-    try:
-        same_folder = group[0].source.parent.samefile(destination)
-    except FileNotFoundError:
-        same_folder = False  # The source folder may need to be reconnected before retrying.
-    except OSError as exc:
-        yield from (ExportOutcome(file, "failed", str(exc)) for file in group)
-        return
+    same_folder = False
+    for parent in dict.fromkeys(file.source.parent for file in group):
+        try:
+            if parent.samefile(destination):
+                same_folder = True
+                break
+        except FileNotFoundError:
+            continue  # Report the missing source below so it can be retried.
+        except OSError as exc:
+            yield from (ExportOutcome(file, "failed", str(exc)) for file in group)
+            return
 
     if not same_folder and not keep_names:
         named = _choose_names(group, destination, reserved, skip_existing=skip_existing)

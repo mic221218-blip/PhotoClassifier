@@ -48,13 +48,19 @@ def _save_settings(path: Path, folder: Path, prefix: str) -> None:
 
 class PhotoExportDialog(tk.Toplevel):
     def __init__(
-        self, app, selected: list[PhotoInfo], results: list[PhotoInfo], *, selected_first: bool, results_label: str | None = None,
+        self, app, selected: list[PhotoInfo], results: list[PhotoInfo], *, selected_first: bool,
+        results_label: str | None = None, capture_groups: tuple[tuple[Path, ...], ...] | None = None,
     ) -> None:
         super().__init__(app.root)
         self._settings_file = app.db_path.with_name(f"{app.db_path.name}.export.json")
         self._folder, prefix = _load_settings(self._settings_file)
-        self._groups = {scope: group_export_sources(info.path for info in photos)
-                        for scope, photos in (("selected", selected), ("results", results))}
+        if capture_groups is None:
+            self._groups = {scope: group_export_sources(info.path for info in photos)
+                            for scope, photos in (("selected", selected), ("results", results))}
+        else:
+            selected_paths = {info.path for info in selected}
+            self._groups = {"results": capture_groups,
+                            "selected": tuple(group for group in capture_groups if group[0] in selected_paths)}
         app._ensure_tag_cache()
         self._keywords = {
             info.path: keywords
@@ -115,8 +121,8 @@ class PhotoExportDialog(tk.Toplevel):
         self._close_button = app._button(self._footer, "关闭", self._close)
         self._close_button.pack(side="right", padx=(0, 8))
         self._retry_button = app._button(self._footer, "重试失败项", self._retry)
-        for variable in (self._scope, self._naming, self._prefix, self._subfolder, self._include_keywords):
-            variable.trace_add("write", self._update_preview)
+        self._traces = [(var, var.trace_add("write", self._update_preview))
+                        for var in (self._scope, self._naming, self._prefix, self._subfolder, self._include_keywords)]
         self._update_preview()
         self.minsize(590, 1)
         self.update_idletasks()
@@ -255,6 +261,13 @@ class PhotoExportDialog(tk.Toplevel):
     def _on_destroy(self, event) -> None:
         if event.widget is self:
             self._cancel.set()
+            for variable, token in self._traces:
+                variable.trace_remove("write", token)
+            self._traces.clear()
+            # Release Tcl-owned variables on the UI thread before a worker can
+            # collect the closed window's Python widget cycles.
+            self._scope = self._naming = self._prefix = self._subfolder = None
+            self._include_keywords = self._collision = None
 
     def _start(self) -> None:
         if self._destination is None or self._folder is None:

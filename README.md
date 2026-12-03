@@ -6,9 +6,9 @@ A desktop tool for occasional RAW photo analysis and organization. **Keep routin
 importing, picking, rating, and editing in Lightroom**. You don't need to open
 PhotoClassifier after every shoot.
 
-**Current project goal:** turn an unfamiliar folder into a browsable subject
-overview with representative photos, without help from an agent. First validate
-the method across shoots. [Plan and acceptance criteria](docs/current-goal.zh-CN.md)
+In the source desktop app, choose **看看这批照片** to see subject groups and
+representative photos for a shoot. The app runs locally once the overview models
+and AI dependencies are installed. [Plan and cross-shoot results](docs/current-goal.zh-CN.md)
 
 ## Install on Windows
 
@@ -487,8 +487,12 @@ PhotoClassifier/
 
 The [V3.5 validation and performance report](docs/v3.5-validation.zh-CN.md) records the current desktop behavior and the original experiments.
 
-Cross-shoot validation comes first, followed by desktop integration and unaided
-photographer trials. Windows packaging follows validation through actual use.
+In the source desktop app, choose **看看这批照片** and select a shoot to see subject groups,
+counts and representative photos as processing continues. Use the library management
+menu to download or import the overview models. The app then works offline and
+reuses completed photos on the next scan. Open a group to preview, locate, pick or
+export photos. You can rename groups, remove a photo from a group and record timed
+trials through to the first editable batch in Lightroom.
 [Current plan](docs/current-goal.zh-CN.md) · [Phase 1 results and offline runner](docs/subject-validation.zh-CN.md) · [Earlier trials](docs/workflow-review.zh-CN.md)
 
 ### Measured performance (2026-10-19, Nikon Z6III timelapse footage)

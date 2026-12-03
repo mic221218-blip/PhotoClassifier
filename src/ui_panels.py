@@ -37,10 +37,14 @@ class PanelsMixin:
         tk.Label(bar, text="PhotoClassifier", bg=PANEL_BG, fg=TEXT, font=self._font(11, bold=True)).pack(
             side="left", padx=16,
         )
+        self.btn_subjects = self._button(bar, "看看这批照片", self.show_subjects, primary=True)
+        self.btn_subjects.pack(side="left", padx=(0, 8))
         self.library_menu_button, self.library_menu = self._menu_button(bar, "管理照片库 ▾")
         self.library_menu.add_command(label="扫描范围…", command=self.choose_scan_folders)
         self.library_menu.add_command(label="全量重扫…", command=lambda: self.start_scan(full=True))
         self.library_menu.add_command(label="管理标签…", command=self.open_tag_manager)
+        self.library_menu.add_command(label="准备题材模型…", command=self.setup_subject_models)
+        self.library_menu.add_command(label="记录试用…", command=self.record_subject_trial)
         self.library_menu.add_separator()
         self.library_menu.add_command(label="从库中移除当前文件夹…", command=self.remove_selected_folder)
         self.library_menu_button.pack(side="right", padx=(0, 14))

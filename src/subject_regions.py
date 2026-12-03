@@ -20,6 +20,8 @@ FAMILY_KEYS = {family: [i for i, key in enumerate(FINE_KEYS) if FAMILY_OF[key] =
 WATER_SCENE_COLUMNS = [FINE_KEYS.index(key) for key in ("still_water", "flowing_water", "river", "sea", "reflection")]
 WATER_SCENE_COLUMNS.append(len(FINE_KEYS) + BROAD_KEYS.index("water"))
 WATERBIRD_COLUMN = FINE_KEYS.index("waterbird")
+MOON_COLUMN = FINE_KEYS.index("moon")
+DUSK_COLUMN = FINE_KEYS.index("dawn_dusk")
 
 
 @dataclass(frozen=True)
@@ -42,12 +44,16 @@ def locate_subject(classes, image=None):
     areas = {"people": area(PEOPLE), "animals": area(ANIMALS), "built": area(STRUCTURE),
              "water": area(WATER), "plants": area(VEGETATION), "sky": area((2,)),
              "stairs": area(STAIRS), "objects": area(DISPLAY)}
+    h, w = classes.shape
+    center = classes[h // 4:3 * h // 4, w // 4:3 * w // 4]
+    distant_figure = (areas["people"] >= 0.035 and areas["sky"] >= 0.18 and areas["plants"] < 0.45
+                      and np.count_nonzero(center == PEOPLE[0]) >= classes.size * 0.015)
     # An architectural detail can fill little of a frame bounded by walls.
     if areas["stairs"] >= 0.020 and area((0, 3, 5)) >= 0.40:
         family, ids = "stairs", STAIRS
     elif areas["animals"] >= 0.018:
         family, ids = "animals", ANIMALS
-    elif areas["people"] >= 0.12:
+    elif areas["people"] >= 0.12 or distant_figure:
         family, ids = "people", PEOPLE
     elif areas["objects"] >= 0.009 and areas["water"] >= 0.28:
         family, ids = "objects", DISPLAY
@@ -57,10 +63,11 @@ def locate_subject(classes, image=None):
         family, ids = "plants", VEGETATION
     elif areas["water"] >= 0.42:
         family, ids = "water", WATER
+    elif areas["plants"] >= 0.40 or (areas["plants"] >= 0.18 and areas["sky"] >= 0.25):
+        family, ids = "plants", VEGETATION
     else:
         return None
     y, x = np.nonzero(np.isin(classes, ids))
-    h, w = classes.shape
     # Trim isolated pixels and keep context on each side of the subject.
     x0, x1 = np.quantile(x, (0.02, 0.98))
     y0, y1 = np.quantile(y, (0.02, 0.98))
@@ -102,6 +109,40 @@ def _regional_label(family, local, whole, thresholds):
     return family
 
 
+def _canopy_topics(base, whole, local, region, thresholds):
+    """Retain foliage in a sky composition when the mask and plant scores agree."""
+    if region.areas["plants"] < 0.18 or region.areas["people"] >= 0.09:
+        return None
+    columns = FAMILY_KEYS["plants"]
+    if (whole[columns].max() < thresholds.fine_min - thresholds.fine_view_slack
+            or local[columns].max() < thresholds.broad_min
+            or local[columns].max() < local[-1] + thresholds.consensus_unclear_gap):
+        return None
+    leaf = next((key for key in base if _family(key) == "plants"), None)
+    leaf = leaf or _regional_label("plants", local, whole, thresholds) or "plants"
+    if region.areas["sky"] >= 0.10:
+        # A well-supported moon or warm sunset can be framed by foliage.
+        for key, column in (("moon", MOON_COLUMN), ("dawn_dusk", DUSK_COLUMN)):
+            if key == "dawn_dusk" and (region.warm_sky or 0.) < 0.18:
+                continue
+            supported_sky = (base and _family(base[0]) == "sky") or (
+                not base and whole[column] >= local[column] + 0.008
+            )
+            if (supported_sky and whole[column] >= thresholds.fine_min
+                    and whole[column] >= whole[:len(FINE_KEYS)].max() - 0.005):
+                return (key, leaf)
+    if region.areas["plants"] >= 0.55 and local[columns].max() >= local[:len(FINE_KEYS)].max() - 0.025:
+        # A dominant canopy with scattered visitors gives little evidence for
+        # a ceremony. Sun shining through the trees need not be a sunset.
+        if not base or base[0] == "ceremony" or (
+            base[0] in ("sky", "dawn_dusk") and (region.warm_sky or 0.) < 0.18
+        ):
+            return (leaf,)
+        if base == ("reflection",):
+            return ("reflection", leaf)
+    return None
+
+
 def regional_topics(view_scores, region, local, thresholds):
     base = select_topics(view_scores, thresholds)
     if region is None:
@@ -129,6 +170,10 @@ def regional_topics(view_scores, region, local, thresholds):
         if max(local[columns].max(), whole[columns].max()) >= thresholds.fine_min:
             return ("built",)
         return base
+    if family == "plants":
+        canopy = _canopy_topics(base, whole, local, region, thresholds)
+        if canopy:
+            return canopy
     anchor = _regional_label(family, local, whole, thresholds)
     if family == "objects":
         # Floating installations can look like boats. The outline alone is
@@ -143,6 +188,21 @@ def regional_topics(view_scores, region, local, thresholds):
             and local[FAMILY_KEYS["people"]].max() >= max(thresholds.broad_min, local[-1] + 0.005)
             and local[FAMILY_KEYS["people"]].max() >= local[:len(FINE_KEYS)].max() - 0.012):
         anchor = "people"
+    if (family == "people" and not base and region.areas["people"] >= 0.22
+            and local[FAMILY_KEYS["people"]].max() >= max(local[:-1]) - 0.003
+            and local[FAMILY_KEYS["people"]].max() >= max(thresholds.broad_min - 0.014, local[-1] + 0.006)
+            and whole[FAMILY_KEYS["people"]].max() >= thresholds.broad_min - 0.014):
+        # A large person mask and two agreeing views can support the family
+        # when no particular activity is identifiable.
+        anchor = anchor or "people"
+    if (family == "people" and region.areas["people"] < 0.22 and region.areas["sky"] >= 0.18
+            and local[FAMILY_KEYS["people"]].max() >= thresholds.broad_min
+            and local[FAMILY_KEYS["people"]].max() >= local[:len(FINE_KEYS)].max() - thresholds.fine_view_slack
+            and whole[FAMILY_KEYS["people"]].max() >= thresholds.broad_min):
+        # For a smaller visible figure, prefer a broad group when action,
+        # ceremony and props are hard to distinguish.
+        if not base or _family(base[0]) != "people" or base == ("ceremony",):
+            return ("people",)
     if anchor is None:
         return base
     if family == "people" and base and _family(base[0]) == "objects":

@@ -1,0 +1,11 @@
+# The v6 offline validation lock hashes the exact bytes of these Python files.
+/src/subject_vocabulary.py text eol=lf
+/src/subject_overview.py text eol=lf
+/src/subject_validation.py text eol=lf
+/src/subject_regions.py text eol=lf
+/src/clip_encoder.py text eol=lf
+/src/exif_reader.py text eol=lf
+/src/ai_analysis.py text eol=lf
+/src/sky_ai.py text eol=lf
+/src/preview.py text eol=crlf
+/src/scanner.py text eol=crlf

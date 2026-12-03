@@ -6,7 +6,7 @@ from os.path import normcase
 from src.exif_reader import read_photo_info
 from src.paths import db_key
 from src.photo_info import EXIF_ERROR, PhotoInfo
-from src.scanner import scan_folder
+from src.scanner import ScanIssue, scan_folder
 
 
 def scan_catalog(db, root, *, full=False, cancelled=lambda: False, progress=None):
@@ -30,8 +30,13 @@ def scan_catalog(db, root, *, full=False, cancelled=lambda: False, progress=None
             infos.append(old)
         else:
             info = read_photo_info(item.path, item.category)
-            infos.append(info)
-            batch.append(info)
+            if info.exif_status == EXIF_ERROR and info.file_mtime_ns is None:
+                # The file disappeared (or became inaccessible) after enumeration.
+                # Keep any previous catalog row and its derived data for reconnection.
+                result.issues.append(ScanIssue(item.path, info.exif_error or "无法访问文件"))
+            else:
+                infos.append(info)
+                batch.append(info)
         if len(batch) >= 128:
             written += db.upsert_many(batch)
             batch.clear()

@@ -45,6 +45,28 @@ def test_incremental_scan_handles_same_size_same_second_change_and_full_scan(tmp
     assert len(reads) == 3
 
 
+def test_disconnected_photo_preserves_catalog_data_until_it_can_be_read_again(tmp_path, monkeypatch):
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    photo = folder / "sample.JPG"
+    photo.write_bytes(b"\xff\xd8\xff\xd9")
+    backup = tmp_path / "temporarily-disconnected.JPG"
+    with PhotoDatabase.open(tmp_path / "catalog.db") as db:
+        scan_catalog.scan_catalog(db, folder)
+        previous = db.get_photo(photo)
+        def disconnect(path, category):
+            path.rename(backup)
+            return read_photo_info(path, category)
+        monkeypatch.setattr(scan_catalog, "read_photo_info", disconnect)
+        result, infos, written = scan_catalog.scan_catalog(db, folder, full=True)
+        assert [issue.path for issue in result.issues] == [photo]
+        assert not infos and written == 0 and db.get_photo(photo) == previous
+        backup.rename(photo)
+        monkeypatch.setattr(scan_catalog, "read_photo_info", read_photo_info)
+        result, infos, written = scan_catalog.scan_catalog(db, folder)
+        assert not result.issues and infos == [previous] and written == 0
+
+
 def test_v3_catalog_adds_precision_without_losing_rows(tmp_path):
     path = tmp_path / "v3.db"
     with sqlite3.connect(path) as connection:

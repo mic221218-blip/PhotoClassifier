@@ -1,0 +1,36 @@
+{
+  "vocabulary": "subjects-zh-en-1",
+  "thresholds": {
+    "fine_min": 0.248,
+    "fine_gap": 0.01,
+    "fine_view_slack": 0.018,
+    "broad_min": 0.233,
+    "broad_gap": 0.007,
+    "unclear_gap": 0.016,
+    "consensus_min": 0.24,
+    "consensus_gap": 0.014,
+    "consensus_unclear_gap": 0.01,
+    "dual_gap": 0.011,
+    "dual_view_gap": 0.009,
+    "similar_min": 0.9,
+    "cover_max_similarity": 0.96
+  },
+  "model_sha256": {
+    "clip/int8/vision_model_int8.onnx": "0ab0c1b3ace708e539633af1744d5a95247fe4e14d3e08ff197ef82a6cb9bd93",
+    "clip/int8/text_model_int8.onnx": "18845f2ccc35223bb7fec403383a131154b11ac0918df25cf51986df5efd3a21",
+    "clip/tokenizer.json": "f7f3b7af117d467b58374797691a6438d3e6b9e9cef800dfd5dced7f697a90cd",
+    "segformer-b0/model.onnx": "3e5c18a4be395f16646438d54c42377ddc202edfa33d5eced0c9506de75c44c2"
+  },
+  "source_sha256": {
+    "subject_vocabulary.py": "62f4ed4a864e8632e431d1ad160747628ae1ff5f48320b2a9f910a5ea684a33d",
+    "subject_overview.py": "eaced004ad5313a1b636aa9ec14ab465b7b77938c40263a01fbfab83bcdfd702",
+    "subject_validation.py": "0b04a146d55d4ffeed8c17f86925d21487e22654e029d163d371dbbd51542cb4",
+    "clip_encoder.py": "3b25741ba60f67aff6325e351af725d50d902c107452473b2170089f76d44df1",
+    "preview.py": "414ad087030cfdb556372fcf3a2b3b343d7e6fe47917e295043fd4d29a583db8",
+    "scanner.py": "08d84f9683f0c9efd5883c3a4efcc931bdba57bbc3c8e55b9b8bbb659c123c7b",
+    "exif_reader.py": "63a303f3a35d9d9150c777b1bc9738ce0b40c2cd2660c209f2ebfd8dc2fdd1eb",
+    "ai_analysis.py": "5fd564348ca6a3ad1dd68c22917f779532e8187f492c3602c555a46503d82b1c",
+    "subject_regions.py": "a579aae89a046c8c5e7ba90b7fc5c27810a252acbe8f9fc3be39146fae839815",
+    "sky_ai.py": "c80e171b3f180c9ccd68904ad762b53a49f33fe2660e608aacd5eed2589bec8a"
+  }
+}

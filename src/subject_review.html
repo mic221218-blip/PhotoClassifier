@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$TITLE · 看图反馈</title>
+<style>
+*{box-sizing:border-box}body{background:#faf9f6;color:#232725;font:16px/1.55 "Microsoft YaHei",system-ui,sans-serif;max-width:1200px;margin:auto;padding:24px}
+header{max-width:760px}h1,h2,h3{line-height:1.2}h2{margin-top:2em}h3{margin:0 0 8px}a{color:#175945}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}article{padding:12px;background:white;border:1px solid #d7dcd5;border-radius:6px}
+img{display:block;width:100%;height:190px;object-fit:contain;background:#202422}summary{cursor:pointer;padding:12px 0;color:#175945}label{display:block;margin:8px 0}
+input,select,button,textarea{font:inherit}input,select,textarea{max-width:100%}input{width:100%}button{padding:5px 16px;cursor:pointer}textarea{display:block;width:100%;margin-top:12px}footer{margin:2rem 0}p{margin:.7em 0}
+</style>
+<header><h1><span id="session">$TITLE</span> · 看图反馈</h1>
+<p><a href="overview.html" target="_blank" rel="noopener">打开整场分组和代表图 ↗</a></p>
+<label>你最想点开哪一组？<input id="pick" placeholder="填组名，也可以填「没有」"></label>
+<p>先看每张照片，再展开看软件给的分组。只要其中一个标签给错，就选「有错」。漏掉的主体可单独写。<a href="#feedback">整理反馈 ↓</a></p>
+</header><main>$CARDS</main>
+<footer id="feedback"><h2>你的反馈</h2><p>可以先发已看过的部分。点「整理反馈」，把生成的文字复制到对话里。</p>
+<button type="button" id="collect">整理反馈</button><textarea id="output" aria-label="可复制的反馈" rows="8" readonly></textarea></footer>
+<script>
+const storageKey = 'photo-review-$KEY';
+const fields = Array.from(document.querySelectorAll('input,select'));
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
+for (const field of fields) {
+  if (typeof saved[field.id] === 'string') field.value = saved[field.id];
+  field.addEventListener('input', () => {
+    saved[field.id] = field.value;
+    try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch {}
+  });
+}
+document.getElementById('collect').addEventListener('click', () => {
+  const pick = document.getElementById('pick').value.trim() || '未填';
+  const notes = [];
+  const counts = {'贴切':0, '有错':0, '看不清':0};
+  let total = 0;
+  for (const card of document.querySelectorAll('article')) {
+    const n = card.dataset.number;
+    const verdict = document.getElementById('v' + n).value;
+    const missing = document.getElementById('m' + n).value.trim();
+    if (card.dataset.named === '1') {
+      total++;
+      if (verdict) counts[verdict]++;
+    }
+    if (verdict || missing)
+      notes.push('#' + n + ' ' + (verdict || '未评价') + (missing ? '，漏掉 ' + missing : ''));
+  }
+  const rated = Object.values(counts).reduce((a,b) => a+b, 0);
+  const lines = [document.getElementById('session').textContent + '｜想点开的组：' + pick, '已命名样片已看 ' + rated + '/' + total
+    + ' 张，贴切 ' + counts['贴切'] + ' 张，有错 ' + counts['有错'] + ' 张，看不清 ' + counts['看不清'] + ' 张。', ...notes];
+  const output = document.getElementById('output');
+  output.value = lines.join('\n');
+  output.focus();
+  output.select();
+});
+</script></html>

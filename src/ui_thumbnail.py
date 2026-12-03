@@ -112,6 +112,7 @@ class ThumbnailMixin:
             self._thumbnail_poll = None
         self._thumbnail_pending = None
         self._thumbnail_pool.shutdown(wait=False, cancel_futures=True)
+        self._thumbnail_image = None
 
 
 class PreviewCanvas(tk.Canvas, ThumbnailMixin):

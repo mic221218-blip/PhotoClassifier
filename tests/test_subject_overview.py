@@ -161,3 +161,41 @@ def test_burst_topics_keep_consensus_and_omit_disputed_secondary():
     assert reconcile_burst_topics(names, vectors, pairs) == [("skyline",)] * 3
     names[2] = ("skyline", "water")
     assert reconcile_burst_topics(names, vectors, pairs) == [("skyline", "water")] * 3
+
+
+def test_moon_can_share_a_grouped_photo_with_foreground_foliage():
+    np = pytest.importorskip("numpy")
+    classes = np.full((128, 128), 2)
+    classes[60:, :] = 4
+    region = locate_subject(classes)
+    views = _scores(moon=.31, leaves=.25)
+    foliage = _scores(leaves=.30, moon=.22)[0]
+    assert regional_topics(views, region, foliage, Thresholds()) == ("moon", "leaves")
+    # A vegetation mask on its own is insufficient to add a label.
+    assert regional_topics(views, region, _scores(moon=.30)[0], Thresholds()) == ("moon",)
+
+
+def test_centered_figure_in_a_wide_view_can_override_a_weak_prop_label():
+    np = pytest.importorskip("numpy")
+    classes = np.full((128, 128), 2)
+    classes[48:80, 51:77] = 12
+    region = locate_subject(classes)
+    views = _scores(sculpture=.26, performance=.242)
+    local = _scores(sculpture=.26, performance=.252)[0]
+    assert region.family == "people"
+    assert regional_topics(views, region, local, Thresholds()) == ("people",)
+    peripheral = np.roll(classes, 50, axis=1)
+    assert locate_subject(peripheral) is None
+
+
+def test_visible_person_can_receive_a_broad_label_when_activity_is_unclear():
+    np = pytest.importorskip("numpy")
+    classes = np.zeros((128, 128), dtype=int)
+    classes[24:100, 27:101] = 12
+    region = locate_subject(classes)
+    views = _scores(candid=.224, ceremony=.223, unclear=.210)
+    local = _scores(ceremony=.225, unclear=.215)[0]
+    assert select_topics(views, Thresholds()) == ()
+    assert regional_topics(views, region, local, Thresholds()) == ("people",)
+    local[-1] = .228
+    assert regional_topics(views, region, local, Thresholds()) == ()

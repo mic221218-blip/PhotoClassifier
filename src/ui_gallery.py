@@ -6,6 +6,7 @@ import tkinter as tk
 from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from io import BytesIO
 
 from src.photo_info import PhotoInfo
 from src.preview import PILLOW_AVAILABLE, is_supported, load_color_preview
@@ -19,6 +20,7 @@ class GalleryPhoto:
     status: str = ""
     iid: str | None = None
     title: str | None = None
+    thumbnail: bytes | None = None
 
     @property
     def tile_id(self) -> str:
@@ -29,6 +31,14 @@ def _load_tile(info: PhotoInfo, size: tuple[int, int]):
     image = load_color_preview(info)
     image.thumbnail(size)
     return image
+
+
+def _cached_tile(data: bytes, size: tuple[int, int]):
+    from PIL import Image
+
+    with Image.open(BytesIO(data)) as image:
+        image.thumbnail(size)
+        return image.copy()
 
 
 class PhotoGallery(tk.Canvas):
@@ -177,7 +187,8 @@ class PhotoGallery(tk.Canvas):
         if PILLOW_AVAILABLE and is_supported(info.category):
             # Size buckets keep small window resizes from decoding every image again.
             target = tuple(max(32, (length + 31) // 32 * 32) for length in size)
-            key = (str(info.path), info.size_bytes, info.file_mtime_ns, info.modified_at, target)
+            key = (str(info.path), info.size_bytes, info.file_mtime_ns, info.modified_at, target,
+                   photo.thumbnail is not None)
             if key in self._cache:
                 decoded = self._cache[key]
                 self._cache.move_to_end(key)
@@ -196,7 +207,10 @@ class PhotoGallery(tk.Canvas):
             else:
                 message = "正在加载…"
                 if key not in self._work and len(self._work) < 2:
-                    self._work[key] = self._pool.submit(_load_tile, info, target)
+                    if photo.thumbnail is None:
+                        self._work[key] = self._pool.submit(_load_tile, info, target)
+                    else:
+                        self._work[key] = self._pool.submit(_cached_tile, photo.thumbnail, target)
         if image is not None:
             self.create_image((x + right) // 2, (y + bottom) // 2, image=image)
         else:
@@ -255,3 +269,4 @@ class PhotoGallery(tk.Canvas):
             if job is not None:
                 self.after_cancel(job)
         self._pool.shutdown(wait=False, cancel_futures=True)
+        self._images.clear()
