@@ -65,7 +65,7 @@ class OverviewSnapshot:
 # Bump the extractor revision for changes to preview pixels, region selection,
 # or crop geometry. Text-scoring changes only require a new analysis revision.
 EXTRACTOR_VERSION = "clip-full-center-canopy-foreground-v3"
-ANALYSIS_VERSION = "subject-regions-2"
+ANALYSIS_VERSION = "subject-regions-3"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS subject_image_features (
@@ -242,7 +242,8 @@ def _group_captures(captures, features, text, thresholds):
         for row, index in enumerate(indices):
             feature = features[index]
             local = feature.local @ text.T if feature.local is not None else None
-            names.append(regional_topics(views[row], feature.region, local, thresholds))
+            names.append(regional_topics(views[row], feature.region, local, thresholds,
+                                         load_thumbnail=lambda: feature.thumbnail))
         names = reconcile_burst_topics(names, frame_vectors, pairs)
         _, groups_data, _ = _overview(names, vectors, views, thresholds)
         for group in groups_data:

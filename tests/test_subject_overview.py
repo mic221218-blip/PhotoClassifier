@@ -1,4 +1,5 @@
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -173,6 +174,43 @@ def test_moon_can_share_a_grouped_photo_with_foreground_foliage():
     assert regional_topics(views, region, foliage, Thresholds()) == ("moon", "leaves")
     # A vegetation mask on its own is insufficient to add a label.
     assert regional_topics(views, region, _scores(moon=.30)[0], Thresholds()) == ("moon",)
+
+
+def test_wide_ceremony_caption_needs_support_from_the_people_crop():
+    np = pytest.importorskip("numpy")
+    classes = np.full((100, 100), 0)
+    classes[30:70, 22:78] = 12
+    region = locate_subject(classes)
+    views = _scores(ceremony=.269, candid=.254)
+    assert regional_topics(views, region, _scores(ceremony=.246, candid=.243)[0], Thresholds()) == ("people",)
+    assert regional_topics(views, region, _scores(ceremony=.279, candid=.244)[0], Thresholds()) == ("ceremony",)
+
+
+def test_moon_caption_that_is_stronger_in_a_building_crop_falls_back_to_architecture():
+    np = pytest.importorskip("numpy")
+    classes = np.full((100, 100), 1)
+    classes[:15] = 2
+    region = locate_subject(classes)
+    views = _scores(moon=.275, pavilion=.262)
+    assert regional_topics(views, region, _scores(moon=.283, pavilion=.270)[0], Thresholds()) == ("built",)
+    assert regional_topics(views, region, _scores(moon=.248, pavilion=.221)[0], Thresholds()) == ("moon",)
+
+
+def test_water_reflection_requires_mirrored_detail_and_preserves_plant_topic():
+    np = pytest.importorskip("numpy")
+    Image = pytest.importorskip("PIL.Image")
+    classes = np.full((48, 64), 21)
+    classes[:25, :] = 4
+    region = locate_subject(classes)
+    views = _scores(reflection=.281, trees=.289)
+    local = _scores(trees=.302, reflection=.234)[0]
+    details = np.random.default_rng(0).integers(0, 256, (24, 64), dtype=np.uint8)
+    expected = ("trees", "reflection")
+    assert regional_topics(views, region, local, Thresholds()) == ("trees", "water")
+    for other_half, labels in [(details[::-1], expected), (np.roll(details, 16, axis=1), ("trees", "water"))]:
+        with Image.fromarray(np.vstack((details, other_half))) as thumbnail, BytesIO() as buffer:
+            thumbnail.save(buffer, format="JPEG")
+            assert regional_topics(views, region, local, Thresholds(), load_thumbnail=buffer.getvalue) == labels
 
 
 def test_centered_figure_in_a_wide_view_can_override_a_weak_prop_label():

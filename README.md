@@ -2,27 +2,37 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-A desktop tool for occasional RAW photo analysis and organization. **Keep routine
-importing, picking, rating, and editing in Lightroom**. You don't need to open
-PhotoClassifier after every shoot.
+A local Windows desktop app for browsing, grouping, and selecting photos. It
+supports Nikon NEF, JPEG, and PNG, and keeps originals in place. You can browse
+subject groups, create named pick lists, inspect image quality, and export copies
+for import into Lightroom Classic.
 
-In the source desktop app, choose **看看这批照片** to see subject groups and
-representative photos for a shoot. The app runs locally once the overview models
-and AI dependencies are installed. [Plan and cross-shoot results](docs/current-goal.zh-CN.md)
+**Project closed on December 7, 2026.** Three of four acceptance criteria passed
+(75%). The planned Lightroom integration and workflow trials were canceled, so
+the time savings in real selection sessions remain unverified.
+[Closeout record](docs/current-goal.zh-CN.md#12-月-7-日结项)
 
 ## Install on Windows
 
 1. On Windows 10 or 11 (x64), download `PhotoClassifier-Setup-x64.exe` from [GitHub Releases](https://github.com/mic221218-blip/PhotoClassifier/releases/latest).
 2. Double-click the installer and follow the wizard. It includes Python and the app's runtime dependencies and installs for the current Windows user.
-3. Open **PhotoClassifier** from the Start menu. Add a photo folder, then start a scan.
+3. Open **PhotoClassifier** from the Start menu. To browse a library, add a photo folder and start a scan. To group a shoot by subject, follow the steps below.
 
-The installer is unsigned. If Windows SmartScreen prompts you, confirm the file came from the GitHub release linked above, then choose **More info → Run anyway**.
+The installer is unsigned. The release includes a SHA-256 checksum for verifying the download.
 
 **Updates and library data.** Close the app and run the new installer to update. Your library and tags are stored in `%LOCALAPPDATA%\PhotoClassifier\photos.db`.
 To move a library from a source checkout, close both copies of the app, back up the data, then copy the checkout's `data/photos.db` to that location.
 To uninstall, use **Settings → Apps** in Windows.
 
 **Optional AI.** Person and sky analysis require model files. Place them under `%LOCALAPPDATA%\PhotoClassifier\models` using the paths in the [AI preview section](#person-and-sky-ai-preview). The installer includes the inference runtime.
+
+## Group a shoot by subject
+
+1. Open **管理照片库 → 准备题材模型** (Manage Library → Prepare Subject Models). Download the models or import a verified local copy. After setup, subject analysis runs offline.
+2. Choose **看看这批照片** (Browse This Shoot), then select the folder. Subject groups, counts, and representative photos appear as analysis progresses. Reopening the same folder reuses cached results.
+3. Open a group to preview photos, reveal originals, add photos to a pick list, or export copies. An unambiguous NEF/JPEG pair counts as one capture, and export keeps both formats.
+
+[Blind-test results](docs/subject-validation.zh-CN.md#结项候选盲测复核)
 
 ## Project Positioning
 
@@ -46,11 +56,9 @@ To uninstall, use **Settings → Apps** in Windows.
 4. **A single bad file must never take down the whole job.** Photo #1532 of
    3000 is corrupted? Log the error, skip it, keep going — and produce a full
    report at the end.
-5. **AI is an optional, pluggable enhancement — not a core dependency.**
-   Whatever EXIF and rule-based logic can solve, we solve without AI; visual
-   recognition will be added later as needed.
+5. **AI is optional.** Scanning, EXIF, and rule-based filtering are available without model files.
 
-## Current Features (V3)
+## Features
 
 ### V1: Folder Scanning & Basic NEF Support ✅
 
@@ -138,7 +146,7 @@ requires re-decoding an image.
   (`requirements-quality.txt`); without it, scanning, EXIF and rule-based
   classification/filtering keep working unchanged.
 
-### V3: Multi-Tag System ✅ (current release)
+### V3: Multi-Tag System ✅
 
 Every photo can carry any number of **flat tags**: rules and quality remain
 system tags (derived live), while user tags are stored in SQLite. Both are
@@ -479,21 +487,15 @@ PhotoClassifier/
 | V1.5 | EXIF & photo information (parser, database, CLI) | ✅ Done |
 | V2 | Rule-based classification (night / high-ISO / slow shutter / telephoto / wide-angle / fast lens; CLI + GUI filtering) | ✅ Done |
 | V2.5 | Image quality analysis (blur / motion blur / exposure anomalies / black frames / duplicates / timelapse sequences; CLI + GUI, hints only, never auto-delete) | ✅ Done |
-| V3 | Multi-tag system (user tags + rule/quality system tags, unified filtering, batch and undo; CLI + GUI) | ✅ Done (current) |
+| V3 | Multi-tag system (user tags + rule/quality system tags, unified filtering, batch and undo; CLI + GUI) | ✅ Done |
 | V3.5 | Offline visual recognition | Person and sky filtering available in the desktop preview |
 | V4 | Smart filtering | Saved filter presets are available; numeric EXIF filters are on hold |
-| V5 | Lightroom workflow | Export selected photos, filtered results or pick lists with optional XMP keywords for NEF copies |
+| V5 | Photo export | Export selected photos, filtered results or pick lists with optional XMP keywords for NEF copies |
 | V6 | Desktop picking workflow | Tkinter supports optional projects, restoring the last workspace and background subject analysis |
 
 The [V3.5 validation and performance report](docs/v3.5-validation.zh-CN.md) records the current desktop behavior and the original experiments.
 
-In the source desktop app, choose **看看这批照片** and select a shoot to see subject groups,
-counts and representative photos as processing continues. Use the library management
-menu to download or import the overview models. The app then works offline and
-reuses completed photos on the next scan. Open a group to preview, locate, pick or
-export photos. You can rename groups, remove a photo from a group and record timed
-trials through to the first editable batch in Lightroom.
-[Current plan](docs/current-goal.zh-CN.md) · [Phase 1 results and offline runner](docs/subject-validation.zh-CN.md) · [Earlier trials](docs/workflow-review.zh-CN.md)
+[Closeout record](docs/current-goal.zh-CN.md) · [Validation and offline runner](docs/subject-validation.zh-CN.md) · [Earlier workflow notes](docs/workflow-review.zh-CN.md)
 
 ### Measured performance (2026-10-19, Nikon Z6III timelapse footage)
 

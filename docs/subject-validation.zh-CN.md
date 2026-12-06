@@ -8,7 +8,7 @@
 
 对应[当前主任务](current-goal.zh-CN.md)和[既有试用记录](workflow-review.zh-CN.md)。本阶段用同一份通用词表直接分析每个场次的画面。文件夹名、文件名和已有标签不参与模型打分。
 
-复跑 v6 时可直接使用仓库中的冻结记录作为 `--lock docs/subject-v6.lock.json`。其中固定了模型文件、阈值、词表和参与分析的源码摘要。全新检出已逐项校验。[v6 冻结记录](subject-v6.lock.json)
+复跑 v6 使用 [v6 对应的仓库版本](https://github.com/mic221218-blip/PhotoClassifier/commit/25f26be769e6e22074ae3b59212b457a9a661d72)及 `--lock docs/subject-v6.lock.json`。其中固定了模型文件、阈值、词表和参与分析的源码摘要。全新检出已逐项校验。[v6 冻结记录](subject-v6.lock.json) · [结项候选冻结记录](subject-closeout.lock.json)
 
 ## 素材与分区
 
@@ -343,3 +343,15 @@ $b = '.dsh_work/subject-validation'
 $base = '.dsh_work/subject-validation'
 .\.venv\Scripts\python.exe -X utf8 -m tools.evaluate_similar_group_names "$base/intake-20261202/blind/garden" --out "$base/garden-names-rerun"
 ```
+
+## 结项候选盲测复核
+
+12 月 5 日，摄影师对[结项候选](subject-closeout.lock.json)的三个独立场次完成了固定已命名样片抽查。逐场核对了反馈对应的冻结记录、素材摘要和样片编号。
+
+| 场次 | 拍摄次数 | 已命名 | 摄影师认可 | 有错 | 固定样片中填写遗漏 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 月 28 日月亮 | 57 | 55 | 29/30 | 1 | 1 |
+| 11 月 22 日生日 | 90 | 72 | 29/30 | 1 | 1 |
+| 7 月 12 日金鸡湖 | 1,284 | 1,277 | 26/30 | 4 | 5 |
+
+三场均达到每场至少 26/30 的通过线。遗漏单独统计，同一张照片可以既获认可又填了遗漏。12 月 7 日摄影师表示有想点开的组，具体场次和组名未记录。照片及逐张反馈继续保存在本机。

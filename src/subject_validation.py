@@ -339,7 +339,8 @@ def run_session(session, output, encoder, thresholds, spec, model_seconds, segme
     row_of = {index: row for row, index in enumerate(indices)}
     row_pairs = [(row_of[a], row_of[b]) for a, b in near_pairs]
     views = stabilize_views(views, frame_vectors, row_pairs)
-    names = [regional_topics(views[row], features[index][2], features[index][3], thresholds)
+    names = [regional_topics(views[row], features[index][2], features[index][3], thresholds,
+                             load_thumbnail=(output / "thumbs" / f"{index + 1}.jpg").read_bytes)
              for row, index in enumerate(indices)]
     reconciled = reconcile_burst_topics(names, frame_vectors, row_pairs)
     reconciled_count = sum(before != after for before, after in zip(names, reconciled, strict=True))

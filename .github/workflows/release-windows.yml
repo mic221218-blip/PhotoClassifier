@@ -51,10 +51,28 @@ jobs:
           $outputDir = Join-Path $PWD '.dsh_work/release'
           & $compiler "/DAppVersion=$version" "/O$outputDir" tools/windows-installer.iss
 
+      - name: Verify the Windows installer
+        timeout-minutes: 5
+        run: |
+          $installer = (Resolve-Path '.dsh_work/release/PhotoClassifier-Setup-x64.exe').Path
+          $target = Join-Path $env:RUNNER_TEMP 'PhotoClassifier-install-check'
+          $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS /DIR=`"$target`"" -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer exited with code $($install.ExitCode)" }
+          $app = Start-Process -FilePath (Join-Path $target 'PhotoClassifier.exe') -ArgumentList '--selftest' -WorkingDirectory $target -WindowStyle Hidden -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw "Installed GUI self-test exited with code $($app.ExitCode)" }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+          "$digest  PhotoClassifier-Setup-x64.exe" | Set-Content -Encoding ascii -LiteralPath "$installer.sha256"
+
       - name: Publish on GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME .dsh_work/release/PhotoClassifier-Setup-x64.exe `
-            --verify-tag --title "PhotoClassifier $env:GITHUB_REF_NAME" `
-            --notes "Download PhotoClassifier-Setup-x64.exe for Windows 10 or 11 (x64). Installation instructions are in the README."
+          $notes = "docs/$($env:GITHUB_REF_NAME)-release.md"
+          $assets = @('.dsh_work/release/PhotoClassifier-Setup-x64.exe', '.dsh_work/release/PhotoClassifier-Setup-x64.exe.sha256')
+          $releaseArgs = @('--verify-tag', '--title', "PhotoClassifier $env:GITHUB_REF_NAME")
+          if (Test-Path -LiteralPath $notes) {
+            $releaseArgs += @('--notes-file', $notes)
+          } else {
+            $releaseArgs += @('--notes', 'Download PhotoClassifier-Setup-x64.exe for Windows 10 or 11 (x64). Installation instructions are in the README.')
+          }
+          gh release create $env:GITHUB_REF_NAME @assets @releaseArgs

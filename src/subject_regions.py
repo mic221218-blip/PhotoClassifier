@@ -22,6 +22,8 @@ WATER_SCENE_COLUMNS.append(len(FINE_KEYS) + BROAD_KEYS.index("water"))
 WATERBIRD_COLUMN = FINE_KEYS.index("waterbird")
 MOON_COLUMN = FINE_KEYS.index("moon")
 DUSK_COLUMN = FINE_KEYS.index("dawn_dusk")
+CEREMONY_COLUMN = FINE_KEYS.index("ceremony")
+REFLECTION_COLUMN = FINE_KEYS.index("reflection")
 
 
 @dataclass(frozen=True)
@@ -143,12 +145,90 @@ def _canopy_topics(base, whole, local, region, thresholds):
     return None
 
 
-def regional_topics(view_scores, region, local, thresholds):
+def mirrored_shoreline(image):
+    """Look for detail repeated upside down and aligned across a waterline."""
+    import numpy as np
+
+    with image.convert("L") as gray, gray.resize((64, 48)) as small:
+        pixels = np.asarray(small, dtype=np.float32) / 255
+    pixels -= pixels.mean(axis=1, keepdims=True)
+    for line in range(12, 37):
+        above = pixels[line - 12:line]
+        below = pixels[line:line + 12]
+        if min(above.std(), below.std()) < 0.035:
+            continue
+        scale = np.linalg.norm(above) * np.linalg.norm(below)
+        mirror = (above[::-1] * below).sum() / scale
+        upright = (above * below).sum() / scale
+        shifted = (np.roll(above[::-1], 16, axis=1) * below).sum() / scale
+        if mirror >= 0.58 and mirror >= max(upright, shifted) + 0.12:
+            return True
+    return False
+
+
+def regional_topics(view_scores, region, local, thresholds, *, load_thumbnail=None):
     base = select_topics(view_scores, thresholds)
     if region is None:
         return base
-    family = region.family
     whole = view_scores.mean(axis=0)
+    names = _regional_topics(base, whole, region, local, thresholds)
+    areas = region.areas
+    if region.family == "people" and "ceremony" in names:
+        # A crop of bystanders may support people without establishing a ceremony.
+        if local[CEREMONY_COLUMN] < thresholds.fine_min or (
+            areas["plants"] >= 0.55 and areas["people"] < 0.25
+        ):
+            return tuple("people" if name == "ceremony" else name for name in names)
+    if region.family == "built" and "moon" in names and areas["built"] >= 2 * areas["sky"]:
+        # If the moon score grows in a building crop, it may describe a roof detail.
+        if (local[MOON_COLUMN] >= whole[MOON_COLUMN]
+                and whole[FAMILY_KEYS["built"]].max() >= thresholds.fine_min
+                and local[FAMILY_KEYS["built"]].max() >= thresholds.fine_min):
+            return ("built",)
+    if not names and region.family == "built" and areas["plants"] >= 0.55:
+        if (whole[FAMILY_KEYS["built"]].max() >= thresholds.fine_min
+                and whole[FAMILY_KEYS["plants"]].max() >= thresholds.fine_min
+                and local[FAMILY_KEYS["built"]].max() >= thresholds.broad_min):
+            return ("plants", "built")
+    if region.family == "plants":
+        reflection = _plant_reflection(names, view_scores, whole, region, local, thresholds, load_thumbnail)
+        if reflection:
+            return reflection
+        plant_score = whole[FAMILY_KEYS["plants"]].max()
+        if (not names and areas["plants"] >= 0.65 and areas["people"] < 0.09
+                and plant_score >= max(thresholds.fine_min, whole[-1] + thresholds.unclear_gap)
+                and local[FAMILY_KEYS["plants"]].max() >= thresholds.fine_min):
+            return ("plants",)
+    return names
+
+
+def _plant_reflection(names, views, whole, region, local, thresholds, load_thumbnail):
+    if (load_thumbnail is None or region.areas["water"] < 0.12 or region.areas["plants"] < 0.25
+            or region.areas["people"] >= 0.09 or "reflection" in names):
+        return None
+    if any(_family(name) not in ("plants", "water") for name in names):
+        return None
+    score = whole[REFLECTION_COLUMN]
+    if (score < max(thresholds.fine_min, whole[-1] + thresholds.consensus_unclear_gap)
+            or score < whole[:len(FINE_KEYS)].max() - thresholds.fine_gap
+            or views[:, REFLECTION_COLUMN].min() < thresholds.broad_min
+            or local[FAMILY_KEYS["plants"]].max() < thresholds.fine_min):
+        return None
+    from io import BytesIO
+    from PIL import Image
+
+    try:
+        with Image.open(BytesIO(load_thumbnail())) as image:
+            if not mirrored_shoreline(image):
+                return None
+    except OSError:
+        return None
+    plants = next((name for name in names if _family(name) == "plants"), "plants")
+    return (plants, "reflection")
+
+
+def _regional_topics(base, whole, region, local, thresholds):
+    family = region.family
     if region.areas["water"] >= 0.42:
         water = whole[WATER_SCENE_COLUMNS].max()
         if (water >= thresholds.fine_min and "waterbird" in base

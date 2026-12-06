@@ -13,7 +13,7 @@ from urllib.parse import quote
 from src.sky_ai import MODEL_FILE, SkyAnalyzer
 from src.subject_models import find_models
 from src.subject_overview import BROAD_KEYS, FAMILY_COLUMNS, FAMILY_OF, FINE_KEYS, TOPICS, OverviewEncoder, Thresholds
-from src.subject_regions import PEOPLE, STRUCTURE, VEGETATION, WATER
+from src.subject_regions import PEOPLE, STRUCTURE, VEGETATION, WATER, mirrored_shoreline
 from src.subject_validation import fingerprint
 from src.subject_vocabulary import CO_SUBJECTS, FAMILIES
 
@@ -25,28 +25,6 @@ MASKS = {
     "plants": (VEGETATION, 0.25),
     "water": (WATER, 0.18),
 }
-
-
-def mirrored_shoreline(image):
-    """Look for horizontally aligned detail repeated upside down across a waterline."""
-    import numpy as np
-
-    with image.convert("L") as gray, gray.resize((64, 48)) as small:
-        pixels = np.asarray(small, dtype=np.float32) / 255
-    # Remove horizontal bands and gradients in overall brightness before comparing.
-    pixels = pixels - pixels.mean(axis=1, keepdims=True)
-    for line in range(12, 37):
-        above = pixels[line-12:line]
-        below = pixels[line:line+12]
-        scale = np.linalg.norm(above) * np.linalg.norm(below)
-        if min(above.std(), below.std()) < 0.035:
-            continue
-        mirror = (above[::-1] * below).sum() / scale
-        upright = (above * below).sum() / scale
-        shifted = (np.roll(above[::-1], 16, axis=1) * below).sum() / scale
-        if mirror >= 0.58 and mirror >= max(upright, shifted) + 0.12:
-            return True
-    return False
 
 
 def supported_names(image, encoder, segmenter, thresholds):
